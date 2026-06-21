@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Cycle Pricing Engine</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f6f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            width: 350px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        label {
+            font-weight: bold;
+        }
+
+        select, input, button {
+            width: 100%;
+            padding: 8px;
+            margin: 8px 0;
+        }
+
+        input {
+            width: 60px;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        #result {
+            margin-top: 15px;
+            background: #f1f1f1;
+            padding: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Cycle Pricing Engine</h2>
+
+    <!-- Frame -->
+    <label>Frame</label>
+    <div class="row">
+        <select id="frame"></select>
+        <input type="number" id="frameQty" value="1" min="1">
+    </div>
+
+    <!-- Tyre -->
+    <label>Tyre</label>
+    <div class="row">
+        <select id="tyre"></select>
+        <input type="number" id="tyreQty" value="1" min="1">
+    </div>
+
+    <button onclick="calculatePrice()">Calculate Price</button>
+
+    <div id="result"></div>
+
+</div>
+
+<script>
+
+    // Load parts dynamically
+    window.onload = function () {
+
+        fetch('/api/parts')
+            .then(res => res.json())
+            .then(parts => {
+
+                let frame = document.getElementById("frame");
+                let tyre = document.getElementById("tyre");
+
+                frame.innerHTML = '<option value="">-- Select Frame --</option>';
+                tyre.innerHTML = '<option value="">-- Select Tyre --</option>';
+
+                parts.forEach(p => {
+
+                    let option = `<option value="${p.id}">${p.name}</option>`;
+
+                    if (p.category === "Frame") {
+                        frame.innerHTML += option;
+                    }
+
+                    if (p.category === "Tyre") {
+                        tyre.innerHTML += option;
+                    }
+                });
+            });
+    };
+
+    function calculatePrice() {
+
+        let selected = [];
+
+        let frame = document.getElementById("frame").value;
+        let tyre = document.getElementById("tyre").value;
+
+        let frameQty = document.getElementById("frameQty").value;
+        let tyreQty = document.getElementById("tyreQty").value;
+
+        // Add frame multiple times
+        if (frame) {
+            for (let i = 0; i < frameQty; i++) {
+                selected.push(parseInt(frame));
+            }
+        }
+
+        // Add tyre multiple times
+        if (tyre) {
+            for (let i = 0; i < tyreQty; i++) {
+                selected.push(parseInt(tyre));
+            }
+        }
+
+        if (selected.length === 0) {
+            alert("Select at least one component");
+            return;
+        }
+
+        fetch('/api/calculate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(selected)
+        })
+        .then(res => res.json())
+        .then(data => {
+
+            let output = "<b>Total Price: Rs. " + data.total + "</b><br><br>";
+            output += "<b>Breakdown:</b><br>";
+
+            // GROUPING LOGIC
+            let grouped = {};
+
+            data.breakdown.forEach(item => {
+                if (!grouped[item.part]) {
+                    grouped[item.part] = { qty: 0, total: 0 };
+                }
+
+                grouped[item.part].qty += 1;
+                grouped[item.part].total += item.price;
+            });
+
+            for (let part in grouped) {
+                output += part + " (" + grouped[part].qty + ") → Rs. " + grouped[part].total + "<br>";
+            }
+
+            document.getElementById("result").innerHTML = output;
+        });
+    }
+
+</script>
+
+</body>
+</html>
